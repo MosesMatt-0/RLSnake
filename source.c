@@ -2,7 +2,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <time.h>
-#include <math.h>
 #define CLOCK_DIVISOR /*-->*/ CLOCKS_PER_SEC * 1000
 char GetDirectionNum(char Direction)
 {
@@ -39,16 +38,19 @@ char GetRealDirectionArray(char HumanDirection)
 void FloatToStr(char Str[20])
 {
 }
-void ShowDeathScreen()
+void ShowDeathScreen(bool PlayerWon, Sound SoundToPlay)
 {
     // draw "You Died!" screen
+    PlaySound(SoundToPlay);
     SetTargetFPS(30);
     while (!WindowShouldClose() && !IsKeyDown(KEY_ENTER))
     {
         BeginDrawing();
         ClearBackground(BLACK);
-
-        DrawText("You Died!", GetScreenWidth() * 0.5 - 10, GetScreenHeight() * 0.5 + 10, 30, WHITE);
+        if (!PlayerWon)
+            DrawText("You Died!", GetScreenWidth() * 0.5 - 10, GetScreenHeight() * 0.5 + 10, 30, WHITE);
+        else
+            DrawText("You Won!", GetScreenWidth() * 0.5 - 10, GetScreenHeight() * 0.5 + 10, 30, WHITE);
         EndDrawing();
     }
     SetTargetFPS(64);
@@ -59,13 +61,15 @@ int main()
     // random
     srand(time(NULL));
     // Raylib
-    InitWindow(830, 830, "Snake: v0.2.4");
+    InitWindow(830, 830, "Snake: v0.2.5");
     SetWindowMinSize(830, 830);
     SetWindowState(FLAG_WINDOW_RESIZABLE);
     SetTargetFPS(64);
     //  RL audio
     InitAudioDevice();
     Sound BiteSound = LoadSound("/Users/shared/Bite.ogg"); // when launching from .app, pwd is '/'
+    Sound WinSound = LoadSound("/Users/shared/Win.ogg");
+    Sound LossSound = LoadSound("/Users/shared/Lose.ogg");
     // animations,.
     double DeltaTimeSum = 0.0;
     char AnimationAddend;
@@ -91,7 +95,6 @@ int main()
     // misc.
     clock_t Timer;
     u_int8_t SnakeLength = 2;
-    char StrSnakeLength[3];
     while (1)
     {
         DirNum = rand() % 100; // DirNum is AppleLocation in this case
@@ -141,6 +144,7 @@ int main()
             else
             {
                 ApplePickedUpThisFrame = false;
+                SnakeLength++;
                 PlaySound(BiteSound);
                 while (1)
                 {
@@ -165,7 +169,7 @@ int main()
             }
             else
             {
-                ShowDeathScreen(); // You Died!
+                ShowDeathScreen(false, LossSound); // You Died!
                 // check if death screen stopped due to window closing
                 if (WindowShouldClose())
                     break;
@@ -200,7 +204,7 @@ int main()
             if ((Grid[HeadLocation] == 'r' || Grid[HeadLocation] == 'l') && (int)(HeadLocation / 10) != (int)(PrevHeadLocation / 10))
             {
 
-                ShowDeathScreen(); // You Died!
+                ShowDeathScreen(false, LossSound); // You Died!
                 // check if death screen stopped due to window closing
                 if (WindowShouldClose())
                     break;
@@ -220,7 +224,41 @@ int main()
                 Grid[0] = 'r';
                 Grid[1] = 'r';
                 // apple
-                bool ApplePickedUpThisFrame = false;
+                ApplePickedUpThisFrame = false;
+                while (1)
+                {
+                    DirNum = rand() % 100; // DirNum is AppleLocation in this case
+                    if (Grid[DirNum] == ' ')
+                    {
+                        Grid[DirNum] = 'a';
+                        break;
+                    }
+                }
+            }
+            // win condition
+            if (SnakeLength == 100)
+            {
+                ShowDeathScreen(true, WinSound);
+                // check if death screen stopped due to window closing
+                if (WindowShouldClose())
+                    break;
+                // reset vars
+                // tail
+                TailLocation = 0;
+                TailShouldChangeDirectionsNextFrame = 0;
+                TailFacingDirection = 'r';
+                // head
+                PrevHeadLocation = 0;
+                HeadLocation = 1;
+                HeadFacingDirection = 'r';
+                // Grid
+                i = -1;
+                while (i++ < 100)
+                    Grid[i] = ' ';
+                Grid[0] = 'r';
+                Grid[1] = 'r';
+                // apple
+                ApplePickedUpThisFrame = false;
                 while (1)
                 {
                     DirNum = rand() % 100; // DirNum is AppleLocation in this case
@@ -260,7 +298,7 @@ int main()
             if (Grid[i] == 'a')
                 DrawRectangle((i % 10) * 83, (int)(i * 0.1) * 83, 83, 83, (Color){255, 0, 0, 255});
             // green snake
-            else if (Grid[i] != ' ') // https://youtu.be/v2nRW3wKnVY?t=77
+            else if (Grid[i] != ' ')
             {
                 DirNum = GetRealDirectionArray(Grid[i]); // Syntax: Horizontal, Positive
                 AnimationAddend = ((DirNum & 0b1) - (1 - (DirNum & 0b1))) * (DeltaTimeSum - Offset_DeltaTime) * 664;
@@ -271,13 +309,13 @@ int main()
                     DrawRectangle((i % 10) * 83,
                                   (int)(i * 0.1) * 83 + AnimationAddend, 83, 83, (Color){0, 255, 0, 255}); // vertical // changed line
             }
-            // white outline
-            DrawLine(831, 0, 831, 831, WHITE);
-            DrawLine(831, 831, 0, 831, WHITE);
-            // score
-            // FPS / Debug
-            DrawFPS(0, 0);
         }
+        // white outline
+        DrawLine(831, 0, 831, 831, WHITE);
+        DrawLine(831, 831, 0, 831, WHITE);
+        // score
+        // FPS / Debug
+        DrawFPS(0, 0);
         EndDrawing();
     }
     // ends
