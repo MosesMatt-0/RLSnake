@@ -42,7 +42,7 @@ void ShowDeathScreen(bool PlayerWon, Sound SoundToPlay)
 {
     // draw "You Died!" screen
     PlaySound(SoundToPlay);
-    SetTargetFPS(30);
+    SetTargetFPS(20);
     while (!WindowShouldClose() && !IsKeyDown(KEY_ENTER))
     {
         BeginDrawing();
@@ -62,9 +62,15 @@ int main()
     srand(time(NULL));
     // Raylib
     InitWindow(830, 830, "Snake: v0.2.5");
+    SetTargetFPS(64);
+    // draw loading
+    BeginDrawing();
+    ClearBackground(BLACK);
+    DrawText("Loading...", 300, 300, 50, WHITE);
+    EndDrawing();
+    // legacy logic
     SetWindowMinSize(830, 830);
     SetWindowState(FLAG_WINDOW_RESIZABLE);
-    SetTargetFPS(64);
     //  RL audio
     InitAudioDevice();
     Sound BiteSound = LoadSound("/Users/shared/Bite.ogg"); // when launching from .app, pwd is '/'
@@ -73,7 +79,9 @@ int main()
     // animations,.
     double DeltaTimeSum = 0.0;
     char AnimationAddend;
-    double Offset_DeltaTime = 0.0;
+    double Offset_DeltaTime;
+    char CurrentSearchSnakeLoc = 0;
+    char PrevLocInSearch;
     // Grid
     char Grid[100];
     short i = -1;
@@ -92,6 +100,7 @@ int main()
     char DirNum;
     // apple
     bool ApplePickedUpThisFrame = false;
+    char AppleLocation;
     // misc.
     clock_t Timer;
     u_int8_t SnakeLength = 2;
@@ -165,7 +174,7 @@ int main()
             {
                 Grid[HeadLocation] = HeadFacingDirection;
                 HeadLocation += GetDirectionNum(HeadFacingDirection);
-                Grid[HeadLocation] = HeadFacingDirection;
+                Grid[HeadLocation] = HeadFacingDirection; // d
             }
             else
             {
@@ -190,6 +199,7 @@ int main()
                 Grid[1] = 'r';
                 // apple
                 ApplePickedUpThisFrame = false;
+                SnakeLength = 2;
                 while (1)
                 {
                     DirNum = rand() % 100; // DirNum is AppleLocation in this case
@@ -225,6 +235,7 @@ int main()
                 Grid[1] = 'r';
                 // apple
                 ApplePickedUpThisFrame = false;
+                SnakeLength = 2;
                 while (1)
                 {
                     DirNum = rand() % 100; // DirNum is AppleLocation in this case
@@ -259,6 +270,7 @@ int main()
                 Grid[1] = 'r';
                 // apple
                 ApplePickedUpThisFrame = false;
+                SnakeLength = 2;
                 while (1)
                 {
                     DirNum = rand() % 100; // DirNum is AppleLocation in this case
@@ -286,29 +298,58 @@ int main()
             // printf("%f mspf \n", ((float)(clock() - Timer)) / CLOCK_DIVISOR);
         }
         // Draw!
-        i = -1;
         // draw init
-
         ClearBackground(BLACK);
         // draw loop
+        CurrentSearchSnakeLoc = TailLocation;
+        PrevLocInSearch = TailLocation;
         i = -1;
-        while (i++ < 100)
+        while (i++ < SnakeLength)
+        {
+            if (PrevLocInSearch == HeadLocation)
+            {
+                // 0.2.5 logic
+                DirNum = GetRealDirectionArray(Grid[PrevLocInSearch]); // Syntax: Horizontal, Positive
+                // check for overflow
+                if (CurrentSearchSnakeLoc == HeadLocation)
+                    DirNum = GetRealDirectionArray(Grid[HeadLocation]);
+                // AnimationAddend = ((DirNum & 0b1) - (1 - (DirNum & 0b1))) * (DeltaTimeSum - Offset_DeltaTime) * 664 + 16;
+                //  // draw legacy
+                //  if (DirNum & 0b10)
+                //      DrawRectangle((CurrentSearchSnakeLoc % 10) * 83 + AnimationAddend,
+                //                    (int)(CurrentSearchSnakeLoc * 0.1) * 83, 64, 64, (Color){0, 255, 0, 255});
+                //  else
+                //      DrawRectangle((CurrentSearchSnakeLoc % 10) * 83, (int)(CurrentSearchSnakeLoc * 0.1) * 83 + AnimationAddend,
+                //                    64, 64, (Color){0, 255, 0, 255});
+                //  Pre-alpha, no animation drawing
+                DrawRectangle((CurrentSearchSnakeLoc % 10) * 83, (int)(CurrentSearchSnakeLoc * 0.1) * 83, 64, 64, (Color){0, 255, 0, 255});
+                break;
+            }
+            else
+            {
+                // Pre-alpha, no animation, core segment drawing
+                DrawRectangle((CurrentSearchSnakeLoc % 10) * 83, (int)(CurrentSearchSnakeLoc * 0.1) * 83, 64, 64, (Color){0, 255, 0, 255});
+                // directional segment
+                DirNum = GetRealDirectionArray(Grid[PrevLocInSearch]); // Syntax: Horizontal, Positive
+                AnimationAddend = ((DirNum & 0b1) - (1 - (DirNum & 0b1))) * (DeltaTimeSum - Offset_DeltaTime) * 664 + 16;
+                // draw from vars
+                if (DirNum & 0b10)
+                    DrawRectangle((CurrentSearchSnakeLoc % 10) * 83 + AnimationAddend,
+                                  (int)(CurrentSearchSnakeLoc * 0.1) * 83, 64 + AnimationAddend + 32, 64, (Color){0, 255, 0, 255});
+                else
+                    DrawRectangle((CurrentSearchSnakeLoc % 10) * 83 - 32, (int)(CurrentSearchSnakeLoc * 0.1) * 83 + AnimationAddend - 3,
+                                  64, 64, (Color){0, 255, 0, 255});
+                // end loop iteration
+                PrevLocInSearch = CurrentSearchSnakeLoc;
+                CurrentSearchSnakeLoc += GetDirectionNum(Grid[CurrentSearchSnakeLoc]);
+            }
+        }
+        i = -1;
+        while (i++ < 100) // TODO: Make AppleLocation, draw, and calculate collisions from there
         {
             // red apple
             if (Grid[i] == 'a')
                 DrawRectangle((i % 10) * 83, (int)(i * 0.1) * 83, 83, 83, (Color){255, 0, 0, 255});
-            // green snake
-            else if (Grid[i] != ' ')
-            {
-                DirNum = GetRealDirectionArray(Grid[i]); // Syntax: Horizontal, Positive
-                AnimationAddend = ((DirNum & 0b1) - (1 - (DirNum & 0b1))) * (DeltaTimeSum - Offset_DeltaTime) * 664;
-                if (DirNum & 0b10)
-                    DrawRectangle((i % 10) * 83 + AnimationAddend,                       // changed line
-                                  (int)(i * 0.1) * 83, 83, 83, (Color){0, 255, 0, 255}); // Horizontal
-                else
-                    DrawRectangle((i % 10) * 83,
-                                  (int)(i * 0.1) * 83 + AnimationAddend, 83, 83, (Color){0, 255, 0, 255}); // vertical // changed line
-            }
         }
         // white outline
         DrawLine(831, 0, 831, 831, WHITE);
@@ -319,8 +360,10 @@ int main()
         EndDrawing();
     }
     // ends
-    UnloadSound(BiteSound);
-    CloseAudioDevice();
-    CloseWindow(); // Makes Raylib happy
+    UnloadSound(BiteSound); // Makes Raylib happy
+    UnloadSound(WinSound);  // Makes Raylib happy
+    UnloadSound(LossSound); // Makes Raylib happy
+    CloseAudioDevice();     // Makes Raylib happy
+    CloseWindow();          // Makes Raylib happy
     return 0;
 }
